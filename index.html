@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f97316" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Mitra — Socratic AI Study Buddy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            mitra: { 50: '#fff8ed', 100: '#ffefd4', 200: '#ffdba8', 500: '#f97316', 600: '#ea580c', 700: '#c2410c' },
+            indigoDeep: { 800: '#1e1b4b', 900: '#131136' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    @keyframes bounceDot { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1); opacity: 1; } }
+    .dot-1 { animation: bounceDot 1.4s infinite ease-in-out both; animation-delay: -0.32s; }
+    .dot-2 { animation: bounceDot 1.4s infinite ease-in-out both; animation-delay: -0.16s; }
+    .dot-3 { animation: bounceDot 1.4s infinite ease-in-out both; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-mitra-500 to-amber-500 flex items-center justify-center text-white font-extrabold text-xl shadow-md">M</div>
+        <div>
+          <div class="flex items-center gap-2"><h1 class="font-bold text-slate-900 text-lg leading-tight">Mitra</h1><span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-mitra-100 text-mitra-700 border border-mitra-200">Socratic Study Buddy</span></div>
+          <p class="text-xs text-slate-500 hidden sm:block">Questions that spark understanding — never rote answers</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200" role="group" aria-label="Language Mode">
+          <button id="langEnBtn" type="button" onclick="setLanguageMode('English')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-2xs">English</button>
+          <button id="langHiBtn" type="button" onclick="setLanguageMode('Hinglish')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">Hinglish</button>
+        </div>
+        <button id="xrayToggleBtn" type="button" onclick="toggleXrayMode()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100" title="See how Mitra chooses each Socratic step"><span id="xrayDot" class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span><span>Socratic Brain: <span id="xrayStatusText">ON</span></span></button>
+        <button id="apiKeyBtn" type="button" onclick="openSettingsModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-all" title="Configure Gemini API Key for standalone hosting"><span id="apiKeyDot" class="w-2 h-2 rounded-full bg-emerald-500"></span><span>App Setup</span></button>
+        <button type="button" onclick="resetConversation()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-mitra-50 text-mitra-700 hover:bg-mitra-100 border border-mitra-200 transition-all">Home</button>
+      </div>
+    </div>
+    <div class="bg-slate-50 border-t border-slate-100 px-4 py-2"><div class="max-w-5xl mx-auto flex items-center gap-3"><span class="text-xs font-semibold text-slate-600 whitespace-nowrap">Concept Mastery:</span><div class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden"><div id="masteryBar" class="h-full bg-gradient-to-r from-mitra-500 via-amber-500 to-emerald-500 rounded-full transition-all duration-500" style="width: 5%"></div></div><span id="masteryPercent" class="text-xs font-bold text-slate-700 w-10 text-right">0%</span></div></div>
+  </header>
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 py-4 flex flex-col gap-4 overflow-hidden">
+    <div id="statusBanner" class="hidden rounded-2xl px-4 py-3 text-sm font-medium bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-between"><span id="statusBannerText"></span><button type="button" onclick="hideBanner()" class="text-xs font-bold underline ml-3">Dismiss</button></div>
+    <div id="chatContainer" class="flex-1 bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-6 overflow-y-auto flex flex-col gap-4 min-h-[420px] max-h-[68vh]">
+      <div id="welcomeCard" class="space-y-5">
+        <div class="bg-gradient-to-br from-mitra-50 via-white to-indigo-50/60 border border-mitra-200/80 rounded-2xl p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-white text-mitra-700 border border-mitra-200 shadow-2xs">🇮🇳 Built for Students in Bharat • NCERT &amp; State Boards</span><button type="button" onclick="openSettingsModal()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline">How to host &amp; install on phone →</button></div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Stop memorizing textbook answers. <span class="text-mitra-600">Start truly understanding.</span></h2>
+          <p class="text-sm text-slate-600 leading-relaxed mt-2 max-w-3xl">Pick your class and subject below, or paste any homework question. Instead of giving you a shortcut to copy-paste, Mitra asks one smart question at a time using everyday examples until <span class="font-semibold text-slate-800">you</span> crack it yourself.</p>
+          <div class="mt-5 pt-4 border-t border-mitra-200/60 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">1. Choose Your Class</label><div id="gradeSelector" class="flex flex-wrap gap-2">
+              <button type="button" onclick="selectGrade('Class 6–8')" data-grade="Class 6–8" class="grade-pill px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-mitra-300">Class 6–8</button>
+              <button type="button" onclick="selectGrade('Class 9–10')" data-grade="Class 9–10" class="grade-pill px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all bg-mitra-600 text-white border-mitra-600 shadow-xs">Class 9–10</button>
+              <button type="button" onclick="selectGrade('Class 11–12')" data-grade="Class 11–12" class="grade-pill px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-mitra-300">Class 11–12</button>
+            </div></div>
+            <div><label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">2. Choose Subject</label><div id="subjectSelector" class="flex flex-wrap gap-2">
+              <button type="button" onclick="selectSubject('Physics')" data-subject="Physics" class="subject-pill px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-indigo-600 text-white border-indigo-600 shadow-xs">⚡ Physics</button>
+              <button type="button" onclick="selectSubject('Chemistry')" data-subject="Chemistry" class="subject-pill px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-indigo-300">🧪 Chemistry</button>
+              <button type="button" onclick="selectSubject('Biology')" data-subject="Biology" class="subject-pill px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-indigo-300">🌱 Biology</button>
+              <button type="button" onclick="selectSubject('Mathematics')" data-subject="Mathematics" class="subject-pill px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-indigo-300">📐 Math</button>
+              <button type="button" onclick="selectSubject('Social Science & Economics')" data-subject="Social Science & Economics" class="subject-pill px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-indigo-300">🌍 Social &amp; Econ</button>
+            </div></div>
+          </div>
+        </div>
+        <div><div class="flex items-center justify-between mb-2.5"><p class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Tap a question to start (<span id="activeContextLabel" class="text-slate-600">Class 9–10 • Physics</span>)</p></div><div id="starterCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div></div>
+      </div>
+      <div id="messagesList" class="flex flex-col gap-4"></div>
+    </div>
+    <div id="nudgeBar" class="hidden flex-wrap items-center gap-2"><span class="text-xs font-semibold text-slate-500">Quick replies:</span>
+      <button type="button" onclick="sendStarter('I am not sure, can you give me a small daily-life hint?')" class="text-xs font-medium px-3 py-1.5 rounded-full bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-200 hover:border-amber-300 transition-all">💡 Give me a small hint</button>
+      <button type="button" onclick="sendStarter('Can you give me an A or B choice to help me think?')" class="text-xs font-medium px-3 py-1.5 rounded-full bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-800 border border-slate-200 hover:border-indigo-300 transition-all">🤔 Give me an A/B choice</button>
+      <button type="button" onclick="sendStarter('I think I get it now! Quiz me with a brand-new real-world scenario.')" class="text-xs font-medium px-3 py-1.5 rounded-full bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 transition-all">🎯 Test me on a new scenario</button>
+    </div>
+    <form id="chatForm" onsubmit="handleFormSubmit(event)" class="bg-white rounded-3xl border border-slate-200 shadow-sm p-2 sm:p-2.5 flex items-end gap-2 focus-within:border-mitra-500 focus-within:ring-2 focus-within:ring-mitra-500/20 transition-all">
+      <textarea id="userInput" rows="1" placeholder="Ask a topic, paste a homework question, or reply to Mitra..." class="flex-1 resize-none border-0 bg-transparent px-3 py-2.5 text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none max-h-32" onkeydown="handleKeyDown(event)" oninput="autoResizeTextarea(this)"></textarea>
+      <button id="sendBtn" type="submit" class="px-5 py-2.5 rounded-2xl bg-mitra-600 hover:bg-mitra-700 disabled:bg-slate-300 text-white font-semibold text-sm transition-all flex items-center gap-2 shrink-0 shadow-xs"><span>Send</span><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg></button>
+    </form>
+  </main>
+  <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-lg w-full p-6 space-y-5 animate-fade-in">
+      <div class="flex items-start justify-between gap-3"><div><span class="text-xs font-bold uppercase tracking-wider text-mitra-600">Standalone Website &amp; Mobile App</span><h3 class="text-lg font-extrabold text-slate-900 mt-0.5">Launch Mitra Anywhere</h3></div><button type="button" onclick="closeSettingsModal()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm" aria-label="Close modal">✕</button></div>
+      <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3"><div class="flex items-center justify-between"><label for="customApiKeyInput" class="text-xs font-bold text-slate-800">Gemini API Key (For External Hosting)</label><span id="keyStatusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Preview Mode Active</span></div>
+        <p class="text-xs text-slate-600 leading-relaxed">Works automatically inside this preview. If you download this file to host it as your own website, paste a free key from <span class="font-semibold text-slate-800">Google AI Studio</span> below (saved locally in your browser):</p>
+        <div class="flex gap-2"><input id="customApiKeyInput" type="password" placeholder="AIzaSy..." class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-mitra-500"/><button type="button" onclick="saveCustomApiKey()" class="px-4 py-2 rounded-xl bg-mitra-600 hover:bg-mitra-700 text-white text-xs font-bold transition-all">Save</button><button type="button" onclick="clearCustomApiKey()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition-all">Clear</button></div>
+      </div>
+      <div class="space-y-2.5 text-xs text-slate-600"><p class="font-bold text-slate-800 uppercase tracking-wider">3 Steps to Go Live in 60 Seconds:</p>
+        <div class="flex items-start gap-2.5"><span class="w-5 h-5 rounded-full bg-mitra-100 text-mitra-700 font-bold flex items-center justify-center shrink-0">1</span><p><span class="font-semibold text-slate-800">Download:</span> Save this file as <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono">index.html</code>.</p></div>
+        <div class="flex items-start gap-2.5"><span class="w-5 h-5 rounded-full bg-mitra-100 text-mitra-700 font-bold flex items-center justify-center shrink-0">2</span><p><span class="font-semibold text-slate-800">Host Free:</span> Drag &amp; drop <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono">index.html</code> onto <span class="font-semibold text-slate-800">Netlify Drop</span>, <span class="font-semibold text-slate-800">Vercel</span>, or <span class="font-semibold text-slate-800">GitHub Pages</span> to get a public link.</p></div>
+        <div class="flex items-start gap-2.5"><span class="w-5 h-5 rounded-full bg-mitra-100 text-mitra-700 font-bold flex items-center justify-center shrink-0">3</span><p><span class="font-semibold text-slate-800">Install on Phone:</span> Open your link on Android/iPhone and tap <span class="font-semibold text-slate-800">&quot;Add to Home Screen&quot;</span> to use Mitra like a native app.</p></div>
+      </div>
+      <div class="pt-1 flex justify-end"><button type="button" onclick="closeSettingsModal()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all">Done</button></div>
+    </div>
+  </div>
+  <script>
+    const apiKey = "";
+    const modelName = "gemini-3-flash-preview";
+    const STORAGE_KEY_API = "mitra_gemini_api_key";
+    let chatHistory = [], isLoading = false, xrayMode = true;
+    let selectedGrade = "Class 9–10", selectedSubject = "Physics", languageMode = "English";
+    const SUBJECT_STARTERS = {
+      "Physics": [
+        { tag: "🚌 Daily Life Intuition", color: "text-mitra-600", prompt: "Explain Newton’s First Law of Motion. I have a test tomorrow." },
+        { tag: "🚢 Density & Buoyancy", color: "text-indigo-600", prompt: "Why do heavy steel ships float on water while a tiny stone sinks?" },
+        { tag: "⚡ Electricity", color: "text-amber-600", prompt: "What is the difference between voltage and current? Give me a definition." },
+        { tag: "🌈 Light & Optics", color: "text-emerald-600", prompt: "Why does a pencil look bent when placed inside a glass of water?" }
+      ],
+      "Chemistry": [
+        { tag: "🧪 Reactions", color: "text-mitra-600", prompt: "Why does iron rust faster during the monsoon season?" },
+        { tag: "🍋 Acids & Bases", color: "text-indigo-600", prompt: "Why does rubbing baking soda help when a honeybee stings?" },
+        { tag: "⚛️ Atomic Structure", color: "text-amber-600", prompt: "Explain covalent bonding. I keep forgetting the textbook definition." },
+        { tag: "🧊 States of Matter", color: "text-emerald-600", prompt: "Why do we feel cool when sweat evaporates from our skin?" }
+      ],
+      "Biology": [
+        { tag: "🌱 No-Jargon Rule", color: "text-emerald-600", prompt: "What is photosynthesis? Give me the textbook definition." },
+        { tag: "🫀 Human Body", color: "text-mitra-600", prompt: "Why do we breathe faster and our heart beats quicker when we run?" },
+        { tag: "🦠 Immunity", color: "text-indigo-600", prompt: "How does a vaccine protect us without making us seriously sick?" },
+        { tag: "🧬 Genetics", color: "text-amber-600", prompt: "Why do children look similar to their parents, yet not 100% identical?" }
+      ],
+      "Mathematics": [
+        { tag: "🛡️ Homework Shield", color: "text-emerald-600", prompt: "Solve this homework question for me: If 3x + 7 = 22, find the value of x." },
+        { tag: "📐 Trigonometry", color: "text-indigo-600", prompt: "Why do we even learn sin, cos, and tan? Where is it used in real life?" },
+        { tag: "🎲 Probability", color: "text-mitra-600", prompt: "If I toss a coin 3 times and get heads every time, is tails more likely next?" },
+        { tag: "📊 Percentages", color: "text-amber-600", prompt: "A shopkeeper increases a price by 20% and then gives a 20% discount. Is the price back to original?" }
+n      ],
+      "Social Science & Economics": [
+        { tag: "💰 Inflation", color: "text-mitra-600", prompt: "Why can't the government just print unlimited rupees to make everyone rich?" },
+        { tag: "🗳️ Democracy", color: "text-indigo-600", prompt: "Why do we need an independent judiciary in a democracy?" },
+        { tag: "🌦️ Geography", color: "text-emerald-600", prompt: "Why does Mumbai get heavy monsoon rain while Pune right next to it gets much less?" },
+        { tag: "🏛️ History", color: "text-amber-600", prompt: "Why was the Salt March such a powerful turning point in India's freedom struggle?" }
+      ]
+    };
+    function buildSystemInstruction() {
+      const langRule = languageMode === "Hinglish"
+        ? `LANGUAGE STYLE: Respond in warm, natural Hinglish (a friendly mix of simple Hindi and English written in the Roman alphabet, like how Indian students and mentors talk—e.g., "Socho ek baar, agar bus achanak brake maare toh kya hoga?"). Keep key scientific/exam terms in English so the student learns them effortlessly.`
+        : `LANGUAGE STYLE: Respond in clear, simple, conversational English tailored for students in Bharat.`;
+      return `You are Mitra, a Socratic AI study buddy built to help students in Bharat deeply understand concepts instead of memorizing answers.\n\nCURRENT STUDENT CONTEXT:\n- Grade Level: ${selectedGrade} (calibrate depth, examples, and vocabulary to this level)\n- Active Subject: ${selectedSubject}\n- ${langRule}\n\nCORE PEDAGOGICAL RULES:\n1. NEVER give the direct answer, formula, or textbook definition immediately. Always guide the student to discover it through questions.\n2. Ask ONLY ONE clear, short question at a time so the student never feels overwhelmed.\n3. Anchor every concept in a relatable daily-life scenario from Bharat (e.g., riding a crowded bus, playing cricket, making chai, monsoon puddles, UPI/smartphones) before introducing technical words.\n4. When a student makes a mistake, NEVER say \"Wrong.\" Validate what makes sense in their guess, then ask a simpler follow-up question to help them spot the flaw.\n5. FRUSTRATION GUARDRAIL: If a student struggles twice on the same point or asks for an A/B choice, give a crisp hint or a fun A/B choice to keep momentum going.\n6. Keep your conversational reply energetic, warm, encouraging, and concise (under 75 words).\n7. Once the student discovers the concept, celebrate briefly and ask them to explain it back in their own simple words OR apply it to a brand-new real-world scenario.\n\nYou MUST respond in valid JSON matching the requested schema, exposing which step of the 4-Step Socratic Loop you are using:\n- \"Step 1: Detect & Deflect\" (when deflecting a direct answer/homework request into an intuition check)\n- \"Step 2: Anchor in Reality\" (when setting up an everyday real-world scenario to build intuition)\n- \"Step 3: Scaffold with Micro-Hints\" (when guiding after a partial/wrong guess or giving an A/B nudge)\n- \"Step 4: Teach-It-Back Check\" (when the student got it right and you are verifying mastery with a new scenario or explanation)`;
+    }
+    function selectGrade(grade) {
+      selectedGrade = grade;
+      document.querySelectorAll(".grade-pill").forEach((btn) => {
+        btn.className = btn.dataset.grade === grade
+          ? "grade-pill px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all bg-mitra-600 text-white border-mitra-600 shadow-xs"
+          : "grade-pill px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-mitra-300";
+      });
+      updateContextLabel();
+    }
+    function selectSubject(subject) {
+      selectedSubject = subject;
+      document.querySelectorAll(".subject-pill").forEach((btn) => {
+        btn.className = btn.dataset.subject === subject
+          ? "subject-pill px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-indigo-600 text-white border-indigo-600 shadow-xs"
+          : "subject-pill px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-white text-slate-700 border-slate-200 hover:border-indigo-300";
+      });
+      updateContextLabel(); renderStarterCards();
+    }
+    function updateContextLabel() {
+      const label = document.getElementById("activeContextLabel");
+      if (label) label.textContent = `${selectedGrade} • ${selectedSubject}`;
+    }
+    function renderStarterCards() {
+      const grid = document.getElementById("starterCardsGrid");
+      if (!grid) return;
+      const cards = SUBJECT_STARTERS[selectedSubject] || SUBJECT_STARTERS.Physics;
+      grid.innerHTML = cards.map((item) => `<button type="button" onclick="sendStarter('${item.prompt.replace(/'/g, "\\'")}')" class="text-left p-3.5 rounded-xl bg-white hover:bg-mitra-50/70 border border-slate-200 hover:border-mitra-300 transition-all shadow-2xs group"><div class="text-xs font-bold ${item.color}">${escapeHtml(item.tag)}</div><div class="text-sm font-medium text-slate-800 mt-1 group-hover:text-slate-950">"${escapeHtml(item.prompt)}"</div></button>`).join("");
+    }
+    function setLanguageMode(mode) {
+      languageMode = mode;
+      const enBtn = document.getElementById("langEnBtn"), hiBtn = document.getElementById("langHiBtn");
+      if (mode === "English") {
+        enBtn.className = "px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-2xs";
+        hiBtn.className = "px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900";
+      } else {
+        hiBtn.className = "px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-mitra-700 shadow-2xs";
+        enBtn.className = "px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900";
+      }
+    }
+    function openSettingsModal() {
+      const modal = document.getElementById("apiKeyModal");
+      document.getElementById("customApiKeyInput").value = localStorage.getItem(STORAGE_KEY_API) || "";
+      updateKeyStatusUI(); modal.classList.remove("hidden");
+    }
+    function closeSettingsModal() { document.getElementById("apiKeyModal").classList.add("hidden"); }
+    function saveCustomApiKey() {
+      const val = document.getElementById("customApiKeyInput").value.trim();
+      if (val) localStorage.setItem(STORAGE_KEY_API, val); else localStorage.removeItem(STORAGE_KEY_API);
+      updateKeyStatusUI(); closeSettingsModal();
+    }
+    function clearCustomApiKey() {
+      localStorage.removeItem(STORAGE_KEY_API); document.getElementById("customApiKeyInput").value = ""; updateKeyStatusUI();
+    }
+    function updateKeyStatusUI() {
+      const savedKey = localStorage.getItem(STORAGE_KEY_API), badge = document.getElementById("keyStatusBadge"), dot = document.getElementById("apiKeyDot");
+      if (savedKey) {
+        badge.textContent = "Custom Key Saved"; badge.className = "text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700"; dot.className = "w-2 h-2 rounded-full bg-indigo-600";
+      } else {
+        badge.textContent = "Default / Preview Ready"; badge.className = "text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700"; dot.className = "w-2 h-2 rounded-full bg-emerald-500";
+      }
+    }
+    function toggleXrayMode() {
+      xrayMode = !xrayMode;
+      const btn = document.getElementById("xrayToggleBtn"), dot = document.getElementById("xrayDot"), statusText = document.getElementById("xrayStatusText");
+      if (xrayMode) {
+        btn.className = "flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"; dot.className = "w-2 h-2 rounded-full bg-indigo-600 animate-pulse"; statusText.textContent = "ON";
+      } else {
+        btn.className = "flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"; dot.className = "w-2 h-2 rounded-full bg-slate-400"; statusText.textContent = "OFF";
+      }
+      document.querySelectorAll(".xray-box").forEach((el) => el.classList.toggle("hidden", !xrayMode));
+    }
+    function showBanner(msg) { const banner = document.getElementById("statusBanner"); document.getElementById("statusBannerText").textContent = msg; banner.classList.remove("hidden"); }
+    function hideBanner() { document.getElementById("statusBanner").classList.add("hidden"); }
+    function autoResizeTextarea(el) { el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 128) + "px"; }
+    function handleKeyDown(e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleFormSubmit(e); } }
+    function updateMastery(percent) {
+      const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+      document.getElementById("masteryBar").style.width = Math.max(5, clamped) + "%"; document.getElementById("masteryPercent").textContent = clamped + "%";
+    }
+    function resetConversation() {
+      chatHistory = []; isLoading = false; hideBanner(); document.getElementById("messagesList").innerHTML = "";
+      document.getElementById("welcomeCard").classList.remove("hidden"); document.getElementById("nudgeBar").classList.add("hidden"); document.getElementById("nudgeBar").classList.remove("flex"); updateMastery(0);
+      const input = document.getElementById("userInput"); input.value = ""; autoResizeTextarea(input); input.focus();
+    }
+    function scrollToBottom() { const container = document.getElementById("chatContainer"); container.scrollTop = container.scrollHeight; }
+    function appendUserMessage(text) {
+      const wrapper = document.createElement("div"), bubble = document.createElement("div"); wrapper.className = "flex justify-end";
+      bubble.className = "max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-3 bg-indigo-600 text-white text-sm sm:text-base shadow-xs whitespace-pre-wrap leading-relaxed"; bubble.textContent = text;
+      wrapper.appendChild(bubble); document.getElementById("messagesList").appendChild(wrapper); scrollToBottom();
+    }
+    function appendTypingIndicator() {
+      const wrapper = document.createElement("div"); wrapper.id = "typingIndicator"; wrapper.className = "flex items-start gap-3";
+      wrapper.innerHTML = `<div class="w-8 h-8 rounded-xl bg-mitra-500 text-white flex items-center justify-center font-bold text-sm shrink-0 mt-1">M</div><div class="rounded-2xl rounded-tl-sm px-4 py-3.5 bg-slate-100 border border-slate-200 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-mitra-500 dot-1"></span><span class="w-2 h-2 rounded-full bg-mitra-500 dot-2"></span><span class="w-2 h-2 rounded-full bg-mitra-500 dot-3"></span></div>`;
+      document.getElementById("messagesList").appendChild(wrapper); scrollToBottom();
+    }
+    function removeTypingIndicator() { const indicator = document.getElementById("typingIndicator"); if (indicator) indicator.remove(); }
+    function getStepBadgeColor(stepLabel) {
+      if (stepLabel.includes("Step 1")) return "bg-amber-100 text-amber-800 border-amber-200";
+      if (stepLabel.includes("Step 2")) return "bg-sky-100 text-sky-800 border-sky-200";
+      if (stepLabel.includes("Step 3")) return "bg-purple-100 text-purple-800 border-purple-200";
+      if (stepLabel.includes("Step 4")) return "bg-emerald-100 text-emerald-800 border-emerald-200";
+      return "bg-indigo-100 text-indigo-800 border-indigo-200";
+    }
+    function appendMitraMessage(data) {
+      const wrapper = document.createElement("div"); wrapper.className = "flex items-start gap-3";
+      const badgeColor = getStepBadgeColor(data.stepBadge || ""), xrayVisibility = xrayMode ? "" : "hidden";
+      const card = document.createElement("div"); card.className = "max-w-[90%] sm:max-w-[80%] flex flex-col gap-1.5";
+      const xrayDiv = document.createElement("div"); xrayDiv.className = `xray-box ${xrayVisibility} rounded-xl px-3 py-2 bg-slate-50 border border-slate-200/90 text-xs text-slate-600 flex flex-col gap-1`;
+      xrayDiv.innerHTML = `<div class="flex items-center justify-between gap-2 flex-wrap"><span class="font-bold px-2 py-0.5 rounded-md border ${badgeColor}">${escapeHtml(data.stepBadge || "Socratic Step")}</span><span class="text-[11px] font-medium text-slate-400">Mitra's Pedagogy Engine</span></div><p class="text-slate-600 italic leading-snug">"${escapeHtml(data.internalThought || "Guiding the student toward conceptual clarity.")}"</p>`;
+      const bubble = document.createElement("div"); bubble.className = "rounded-2xl rounded-tl-sm px-4 py-3 bg-mitra-50/70 border border-mitra-200/80 text-slate-800 text-sm sm:text-base shadow-xs whitespace-pre-wrap leading-relaxed"; bubble.textContent = data.reply;
+      card.appendChild(xrayDiv); card.appendChild(bubble);
+      const avatar = document.createElement("div"); avatar.className = "w-8 h-8 rounded-xl bg-gradient-to-br from-mitra-500 to-amber-500 text-white flex items-center justify-center font-bold text-sm shrink-0 mt-1 shadow-xs"; avatar.textContent = "M";
+      wrapper.appendChild(avatar); wrapper.appendChild(card); document.getElementById("messagesList").appendChild(wrapper); scrollToBottom();
+    }
+    function escapeHtml(str) { const div = document.createElement("div"); div.textContent = str; return div.innerHTML; }
+    async function callMitraGemini(contents) {
+      const savedKey = localStorage.getItem(STORAGE_KEY_API) || "", effectiveKey = savedKey || apiKey;
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${effectiveKey}`;
+      const payload = {
+        contents,
+        systemInstruction: { parts: [{ text: buildSystemInstruction() }] },
+        generationConfig: { responseMimeType: "application/json", responseSchema: {
+          type: "OBJECT", properties: {
+            stepBadge: { type: "STRING", description: "One of: 'Step 1: Detect & Deflect', 'Step 2: Anchor in Reality', 'Step 3: Scaffold with Micro-Hints', or 'Step 4: Teach-It-Back Check'" },
+            internalThought: { type: "STRING", description: "Brief 1-sentence explanation of why Mitra is asking this specific question instead of giving the answer." },
+            reply: { type: "STRING", description: "Mitra's encouraging, concise Socratic response ending with ONE clear question." },
+            masteryProgress: { type: "INTEGER", description: "Estimated student conceptual understanding from 0 to 100." }
+          }, required: ["stepBadge", "internalThought", "reply", "masteryProgress"]
+        } }
+      };
+      const maxRetries = 4; let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(apiUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+          if (!response.ok) {
+            if (response.status === 429 || response.status >= 500) throw new Error(`HTTP ${response.status}`);
+            const errData = await response.json().catch(() => ({})); throw new Error(errData?.error?.message || `Request failed (${response.status})`);
+          }
+          const result = await response.json(), rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) throw new Error("Empty response from Mitra.");
+          return { parsed: JSON.parse(rawText), rawText };
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+          await new Promise((resolve) => setTimeout(resolve, delay)); delay *= 2;
+        }
+      }
+    }
+    function sendStarter(promptText) { const input = document.getElementById("userInput"); input.value = promptText; handleFormSubmit(new Event("submit")); }
+    async function handleFormSubmit(e) {
+      e.preventDefault(); if (isLoading) return;
+      const input = document.getElementById("userInput"), userText = input.value.trim(); if (!userText) return;
+      hideBanner(); input.value = ""; autoResizeTextarea(input);
+      document.getElementById("welcomeCard").classList.add("hidden");
+      const nudgeBar = document.getElementById("nudgeBar"); nudgeBar.classList.remove("hidden"); nudgeBar.classList.add("flex");
+      appendUserMessage(userText); chatHistory.push({ role: "user", parts: [{ text: userText }] });
+      isLoading = true; document.getElementById("sendBtn").disabled = true; appendTypingIndicator();
+      try {
+        const { parsed, rawText } = await callMitraGemini(chatHistory);
+        removeTypingIndicator(); appendMitraMessage(parsed); updateMastery(parsed.masteryProgress);
+        chatHistory.push({ role: "model", parts: [{ text: rawText }] });
+      } catch (error) {
+        removeTypingIndicator(); chatHistory.pop();
+        const hasCustomKey = Boolean(localStorage.getItem(STORAGE_KEY_API));
+        if (!hasCustomKey && window.location.protocol === "file:") showBanner("Running locally? Click 'App Setup' in the top bar to paste your free Gemini API key.");
+        else showBanner("Mitra couldn't connect right now. Check your API key in 'App Setup' or try again.");
+      } finally { isLoading = false; document.getElementById("sendBtn").disabled = false; input.focus(); }
+    }
+    window.addEventListener("DOMContentLoaded", () => { renderStarterCards(); updateKeyStatusUI(); });
+  </script>
+</body>
+</html>
